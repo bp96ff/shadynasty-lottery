@@ -56,6 +56,8 @@
   .owner-cell { white-space: normal; min-width: 150px; max-width: 200px; }
   .prot { display: inline-block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--gold); border: 1px solid rgba(245,200,76,.35); border-radius: 6px; padding: 1px 6px; }
   .scroll { overflow-x: auto; }
+  .m-owner { display: none; }
+  .swipe-hint { display: none; }
   .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 12px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 
@@ -205,6 +207,13 @@
     h2 { font-size: 22px; }
     h2 small { display: block; margin: 4px 0 0; }
     td, th { padding: 9px 6px; }
+    .owner-col { display: none; }
+    .team-cell { white-space: normal; min-width: 190px; }
+    .m-owner { display: block; margin-top: 4px; }
+    .m-owner .prot { margin-top: 3px; }
+    .swipe-hint { display: block; text-align: right; font-size: 11px; color: var(--muted); margin: 0 0 6px; letter-spacing: .03em; }
+    .swipe-hint span { display: inline-block; color: var(--gold); animation: nudge 1.4s ease-in-out infinite; }
+    @keyframes nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
     .drum-box canvas { width: 260px; }
     .status { font-size: 14px; }
     button { font-size: 18px; padding: 12px 18px; }
@@ -250,6 +259,7 @@
 
   <section id="field" class="hidden">
     <h2>The Field <small id="fieldNote"></small></h2>
+    <div class="swipe-hint">Swipe the table to see more <span>→</span></div>
     <div class="scroll"><table id="oddsTable"></table></div>
     <div class="legend">
       <span><span class="dot" style="background:var(--gold)"></span>Set A: 50 balls by record, then points for</span>
@@ -741,19 +751,21 @@ function renderHeader() {
 
 function renderField() {
   const head = `<tr><th>Team</th><th>Record</th><th class="num">PF</th><th class="num">Max PF</th>
-    <th class="num">Set A</th><th class="num">Set B</th><th class="num">Balls</th><th>Pick owner</th></tr>`;
+    <th class="num">Set A</th><th class="num">Set B</th><th class="num">Balls</th><th class="owner-col">Pick owner</th></tr>`;
   const rows = [...M.pool].sort((a, b) => M.preRank.get(a.rid) - M.preRank.get(b.rid)).map((t) => {
     const prot = M.protections.find((p) => p.pickOf === t.rid);
     const swapTarget = M.protections.find((p) => p.swapWithPickOf === t.rid);
+    const notes = (prot ? `<span class="prot">Top-${prot.protectedThrough} protected · swaps with ${esc(nameOf(prot.swapWithPickOf))}</span>` : '')
+      + (swapTarget ? `<span class="prot">Swap partner if ${esc(nameOf(swapTarget.pickOf))} lands top-${swapTarget.protectedThrough}</span>` : '');
+    // Phones: traded-pick owner and protection notes sit under the team name (the owner column is hidden)
+    const mobileNotes = (t.owner !== t.rid || notes)
+      ? `<div class="m-owner">${t.owner !== t.rid ? `<div class="owner-note">${ownerLine(t.rid, t.owner)}</div>` : ''}${notes}</div>` : '';
     return `<tr>
-      <td><div class="team">${avatar(t)}<div><div class="tname">${esc(t.name)}</div><div class="tmgr">${esc(t.manager)}</div></div></div></td>
+      <td class="team-cell"><div class="team">${avatar(t)}<div><div class="tname">${esc(t.name)}</div><div class="tmgr">${esc(t.manager)}</div>${mobileNotes}</div></div></td>
       <td>${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}</td>
       <td class="num">${fmt(t.pf)}</td><td class="num">${fmt(t.mpf)}</td>
       <td class="num balls-a">${t.ballsA}</td><td class="num balls-b">${t.ballsB}</td><td class="num total">${t.balls}</td>
-      <td class="owner-cell"><div class="owner-note">${ownerLine(t.rid, t.owner)}</div>
-        ${prot ? `<span class="prot">Top-${prot.protectedThrough} protected · swaps with ${esc(nameOf(prot.swapWithPickOf))}</span>` : ''}
-        ${swapTarget ? `<span class="prot">Swap partner if ${esc(nameOf(swapTarget.pickOf))} lands top-${swapTarget.protectedThrough}</span>` : ''}
-      </td></tr>`;
+      <td class="owner-cell owner-col"><div class="owner-note">${ownerLine(t.rid, t.owner)}</div>${notes}</td></tr>`;
   }).join('');
   $('oddsTable').innerHTML = head + rows;
   $('field').classList.remove('hidden');
