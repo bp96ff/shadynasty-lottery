@@ -59,8 +59,8 @@
   .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 12px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 
-  .stage { display: grid; grid-template-columns: 320px 1fr; gap: 28px; align-items: start; }
-  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+  .stage { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 28px; align-items: start; }
+  @media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 1fr); } }
   .drum-box { text-align: center; }
   canvas { width: 300px; max-width: 100%; height: auto; aspect-ratio: 720 / 900; }
   .tball { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #111; font-size: 15px;
@@ -168,7 +168,7 @@
   .verify a { color: var(--teal); }
   .info-card { border: 1px solid var(--line); border-radius: 12px; background: rgba(11,17,34,.6); padding: 14px 16px; margin-top: 4px; }
   .mini-h { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin-bottom: 10px; }
-  .odds-grid { display: grid; grid-template-columns: minmax(200px, 1.7fr) repeat(var(--n, 4), minmax(56px, 1fr)); column-gap: 12px; row-gap: 10px; align-items: center; }
+  .odds-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(var(--n, 4), minmax(0, 1fr)); column-gap: 12px; row-gap: 10px; align-items: center; }
   .odds-grid .oh { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: .08em; text-align: right; }
   .oteam { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .av.sm { width: 28px; height: 28px; font-size: 10px; }
@@ -188,6 +188,48 @@
   .mock-ribbon + .cards { margin-top: 12px; }
   #finalSec.mock { border-style: dashed; border-color: rgba(46,196,182,.5); }
   footer { text-align: center; color: var(--muted); font-size: 12px; }
+
+  /* ---------- Phones ---------- */
+  @media (max-width: 600px) {
+    .wrap { padding: 20px 12px 40px; }
+    section { padding: 16px 14px; border-radius: 14px; }
+    .eyebrow { font-size: 11px; letter-spacing: .25em; }
+    .sub { font-size: 13px; }
+    .pill { font-size: 10px; letter-spacing: .08em; padding: 5px 10px; margin-top: 8px; }
+    .pill.live, .pill.host { margin-left: 4px; }
+    .hero-cd { display: block; padding: 14px 10px; margin-top: 16px; }
+    .cd-label { font-size: 10px; letter-spacing: .2em; }
+    .cd-time { font-size: 44px; }
+    .cd-time .u { font-size: 11px; margin: 0 6px 0 2px; }
+    .cd-when { font-size: 12px; }
+    h2 { font-size: 22px; }
+    h2 small { display: block; margin: 4px 0 0; }
+    td, th { padding: 9px 6px; }
+    .drum-box canvas { width: 260px; }
+    .status { font-size: 14px; }
+    button { font-size: 18px; padding: 12px 18px; }
+    .mock-btns button:first-child { flex: 1; }
+    .info-card { padding: 12px; }
+    .odds-grid { grid-template-columns: minmax(0, 1.5fr) repeat(var(--n, 4), minmax(0, 1fr)); column-gap: 8px; row-gap: 12px; }
+    .oteam { gap: 0; }
+    .oteam .av { display: none; }
+    .oteam .tname { font-size: 12px; }
+    .opct { font-size: 11px; }
+    .cards { gap: 10px; }
+    .card { height: 200px; }
+    .face { padding: 10px; }
+    .front .pk { font-size: 48px; }
+    .back .pk { font-size: 18px; }
+    .back .av { width: 52px; height: 52px; margin: 6px 0; }
+    .back .tname { font-size: 14px; line-height: 1.2; }
+    .back .tmgr, .move, .own { font-size: 11px; }
+    .own { margin-top: 6px; }
+    .banner { font-size: 14px; }
+    .final li { gap: 10px; }
+    .final .n { font-size: 24px; width: 30px; }
+    .log { font-size: 12px; }
+    .mock-ribbon { font-size: 10px; letter-spacing: .2em; }
+  }
 </style>
 </head>
 <body>
