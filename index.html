@@ -53,16 +53,16 @@
   .total { font-weight: 800; font-size: 16px; }
   .owner-note { font-size: 12px; color: var(--muted); }
   .owner-note b { color: var(--text); }
-  .prot { display: inline-block; margin-top: 3px; font-size: 11px; color: var(--gold); border: 1px solid rgba(245,200,76,.35); border-radius: 6px; padding: 1px 6px; }
+  .owner-cell { white-space: normal; min-width: 150px; max-width: 200px; }
+  .prot { display: inline-block; margin-top: 3px; font-size: 11px; line-height: 1.35; color: var(--gold); border: 1px solid rgba(245,200,76,.35); border-radius: 6px; padding: 1px 6px; }
   .scroll { overflow-x: auto; }
   .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 12px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 
-  .stage { display: grid; grid-template-columns: 380px 1fr; gap: 24px; align-items: start; }
+  .stage { display: grid; grid-template-columns: 320px 1fr; gap: 28px; align-items: start; }
   @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
   .drum-box { text-align: center; }
-  canvas { width: 360px; height: 360px; max-width: 100%; }
-  .tray { display: flex; justify-content: center; gap: 10px; min-height: 58px; margin-top: 8px; }
+  canvas { width: 300px; max-width: 100%; height: auto; aspect-ratio: 720 / 900; }
   .tball { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #111; font-size: 15px;
            box-shadow: inset -6px -8px 14px rgba(0,0,0,.35), inset 4px 5px 10px rgba(255,255,255,.55), 0 6px 18px rgba(0,0,0,.4);
            animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
@@ -79,9 +79,46 @@
 
   .cards { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 14px; margin-top: 22px; }
   @media (max-width: 860px) { .cards { grid-template-columns: 1fr 1fr; } }
-  .card { perspective: 1000px; height: 250px; }
-  .inner { position: relative; width: 100%; height: 100%; transition: transform .9s cubic-bezier(.3,1.3,.5,1); transform-style: preserve-3d; }
+  .card { perspective: 1000px; height: 250px; position: relative; transition: opacity .6s, filter .6s, transform .7s cubic-bezier(.2,.8,.2,1); }
+  .inner { position: relative; width: 100%; height: 100%; transition: transform 1.5s cubic-bezier(.22,.9,.28,1.12); transform-style: preserve-3d; }
   .card.revealed .inner { transform: rotateY(180deg); }
+  /* Spotlight: while a pick builds up, the other sealed cards fade back */
+  .cards.focus .card:not(.charging):not(.revealed) { opacity: .35; filter: saturate(.5); }
+  .card.center { z-index: 60; }
+  .card.center .face { box-shadow: 0 30px 90px rgba(0,0,0,.65); }
+  .reveal-backdrop { position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: 0; transition: opacity .6s;
+                     background: radial-gradient(circle at 50% 50%, rgba(10,16,36,.55), rgba(3,5,12,.88)); }
+  .reveal-backdrop.show { opacity: 1; }
+  /* Card details stay hidden until the flash, so nothing shows early mid-flip */
+  .card.dramatic:not(.burst) .back > * { opacity: 0; }
+  /* Shake the front face only: animating .inner would cancel its flip transition */
+  .card.charging .front { animation: charge-glow .55s ease-in-out infinite alternate, rumble 1.8s cubic-bezier(.5,0,1,1) forwards; border-color: rgba(245,200,76,.8); }
+  .card.top.charging .front { animation-duration: .55s, 2.8s; }
+  .card.charging .front .q { color: var(--gold); }
+  @keyframes charge-glow { from { box-shadow: 0 0 0 rgba(245,200,76,0); } to { box-shadow: 0 0 34px rgba(245,200,76,.55), inset 0 0 26px rgba(245,200,76,.25); } }
+  @keyframes rumble {
+    0% { transform: none; } 20% { transform: rotate(-.6deg); } 30% { transform: rotate(.6deg); }
+    45% { transform: rotate(-1deg) translateY(-1px); } 55% { transform: rotate(1deg); } 65% { transform: rotate(-1.6deg) translateY(-2px); }
+    75% { transform: rotate(1.6deg); } 82% { transform: rotate(-2.2deg) translateY(-3px); } 90% { transform: rotate(2.2deg); } 100% { transform: translateY(-4px); }
+  }
+  /* Burst: flash and staggered entrance once the card turns over */
+  .card .flash { position: absolute; inset: 0; border-radius: 14px; pointer-events: none; opacity: 0;
+                 background: radial-gradient(circle at 50% 45%, rgba(255,255,255,.95), rgba(245,200,76,.5) 35%, transparent 70%); }
+  .card.burst .flash { animation: flash-out 1s ease-out; }
+  @keyframes flash-out { 0% { opacity: 0; transform: scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+  .card.burst .back > * { animation: rise .7s cubic-bezier(.2,1.4,.4,1) both; }
+  .card.burst .back > .pk { animation-delay: 0s; }
+  .card.burst .back > .av { animation: pop-in .7s cubic-bezier(.2,1.7,.4,1) .02s both; }
+  .card.burst .back > .tname { animation-delay: .1s; }
+  .card.burst .back > .tmgr { animation-delay: .18s; }
+  .card.burst .back > .move { animation-delay: .26s; }
+  .card.burst .back > .own { animation-delay: .34s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+  .confetti { position: absolute; left: 50%; top: 40%; width: 9px; height: 14px; border-radius: 2px; pointer-events: none; z-index: 5;
+              animation: confetti 1.8s cubic-bezier(.15,.7,.4,1) forwards; }
+  @keyframes confetti { from { transform: translate(-50%, -50%) rotate(0); opacity: 1; }
+                        to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)); opacity: 0; } }
   .face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 14px; border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   .front { background: repeating-linear-gradient(135deg, #121a33 0 12px, #10172d 12px 24px); }
   .front .pk { font-family: Anton, sans-serif; font-size: 64px; color: var(--gold); line-height: 1; }
@@ -129,6 +166,27 @@
   .next-cd b { font-family: Anton, sans-serif; font-weight: 400; font-size: 34px; color: var(--gold); font-variant-numeric: tabular-nums; }
   .verify { font-size: 12px; color: var(--muted); margin-top: 10px; word-break: break-all; }
   .verify a { color: var(--teal); }
+  .info-card { border: 1px solid var(--line); border-radius: 12px; background: rgba(11,17,34,.6); padding: 14px 16px; margin-top: 4px; }
+  .mini-h { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin-bottom: 10px; }
+  .odds-grid { display: grid; grid-template-columns: minmax(200px, 1.7fr) repeat(var(--n, 4), minmax(56px, 1fr)); column-gap: 12px; row-gap: 10px; align-items: center; }
+  .odds-grid .oh { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: .08em; text-align: right; }
+  .oteam { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .av.sm { width: 28px; height: 28px; font-size: 10px; }
+  .oteam .tname { font-size: 13px; line-height: 1.25; }
+  .ocell { text-align: right; }
+  .opct { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .ocell.best .opct { color: var(--gold); font-weight: 800; }
+  .otrack { height: 6px; border-radius: 3px; background: #1d2645; margin-top: 4px; overflow: hidden; }
+  .ofill { height: 100%; border-radius: 3px; background: var(--gold); opacity: .35; }
+  .ocell.best .ofill { opacity: 1; background: linear-gradient(90deg, var(--gold), #ffe08a); }
+  .odds-note { font-size: 11px; color: var(--muted); margin-top: 12px; }
+  .mock-bar { display: flex; flex-direction: column; gap: 8px; }
+  .mock-btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .mock-bar .hint { font-size: 12px; color: var(--muted); }
+  .mock-ribbon { margin-top: 22px; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase;
+                 color: var(--teal); border: 1px dashed rgba(46,196,182,.5); border-radius: 10px; padding: 8px; background: rgba(46,196,182,.06); }
+  .mock-ribbon + .cards { margin-top: 12px; }
+  #finalSec.mock { border-style: dashed; border-color: rgba(46,196,182,.5); }
   footer { text-align: center; color: var(--muted); font-size: 12px; }
 </style>
 </head>
@@ -154,7 +212,6 @@
     <div class="legend">
       <span><span class="dot" style="background:var(--gold)"></span>Set A: 50 balls by record, then points for</span>
       <span><span class="dot" style="background:var(--teal)"></span>Set B: 50 balls by max points for</span>
-      <span>Odds = exact chance of landing each pick (all picks drawn; a drawn team's balls are removed)</span>
     </div>
   </section>
 
@@ -162,15 +219,27 @@
     <h2>Lottery Drawing</h2>
     <div class="stage">
       <div class="drum-box">
-        <canvas id="drum" width="720" height="720"></canvas>
-        <div class="tray" id="tray"></div>
+        <canvas id="drum" width="720" height="900"></canvas>
       </div>
       <div class="controls">
         <div class="status" id="status"></div>
         <div class="next-cd hidden" id="nextCd"><span id="nextLabel"></span><b id="nextTime"></b></div>
+        <div class="mock-bar hidden" id="mockBar">
+          <div class="mock-btns">
+            <button id="mockBtn">Simulate a Mock Lottery</button>
+            <button class="ghost hidden" id="mockClear">Clear mock</button>
+          </div>
+          <div class="hint">Just for fun: each mock is random, only you see it, and it has no effect on the official drawing.</div>
+        </div>
         <div class="banner" id="banner"></div>
+        <div class="info-card">
+          <div class="mini-h">Chances at each pick</div>
+          <div class="odds-grid" id="oddsBars"></div>
+          <div class="odds-note">Exact odds with all picks drawn: once a team is drawn, its other balls come out. Brightest bar = each team's most likely pick.</div>
+        </div>
       </div>
     </div>
+    <div class="mock-ribbon hidden" id="mockRibbon">Mock lottery · not official</div>
     <div class="cards" id="cards"></div>
   </section>
 
@@ -179,6 +248,8 @@
     <ol id="finalList"></ol>
     <div class="log" id="drawLog"></div>
   </section>
+
+  <div class="reveal-backdrop" id="backdrop"></div>
 
   <footer>Standings live from the Sleeper API · Randomness from the public <a href="https://drand.love" target="_blank" rel="noopener" style="color:inherit">drand</a> beacon, so every viewer sees the same draw and no one can know it in advance</footer>
 </div>
@@ -200,8 +271,9 @@ const CONFIG = {
   locked: null,
   // When the drawing runs by itself. 1:00 PM CST (UTC-6) on Saturday, Dec 19, 2026.
   drawAt: '2026-12-19T19:00:00Z',
-  // Seconds after drawAt when each pick is revealed, from the last pick up to #1.
-  revealAtSec: [25, 45, 65, 95],
+  // Seconds after drawAt when each card flips, from the last pick up to #1.
+  // Each reveal takes ~6.5 s (to center, build-up, flip, hold, back), leaving ~2 s between picks.
+  revealAtSec: [22, 31, 40, 50],
   // Only used for the "N watching" count (Supabase Realtime presence). The publishable key is meant to be public.
   supabaseUrl: 'https://xyylvsdeyytulldjwjez.supabase.co',
   supabaseKey: 'sb_publishable_ogF7lI4K9wOnPUQEyWEjrA_IFLFfTzh',
@@ -426,53 +498,178 @@ function runDraw(rng) {
   return { draws, slots, triggered };
 }
 
-/* ======================= DRUM ANIMATION ======================= */
-const drum = { balls: [], agitation: 0.15, R: 330, r: 17 };
+/* ======================= BALL MACHINE =======================
+   Canvas is 720 x 900 (drawn at 300 x 375). Glass globe on a pedestal; drawn balls leave
+   through an exit on the globe's lower right, drop down a tube and roll left along a rail. */
+const drum = { balls: [], agitation: 0.15, R: 270, r: 17, cx: 350, cy: 300, out: [], flying: null };
+const BR = 38;                                   // radius of a drawn ball on the rail
+const EXIT_A = 50 * Math.PI / 180;               // where the exit hole sits on the globe
+const EXIT = { x: drum.cx + drum.R * Math.cos(EXIT_A), y: drum.cy + drum.R * Math.sin(EXIT_A) };
+const INNER = { x: drum.cx + (drum.R - 40) * Math.cos(EXIT_A), y: drum.cy + (drum.R - 40) * Math.sin(EXIT_A) };
+const railTop = (x) => 872 + (640 - x) * (14 / 600);   // rail surface, sloping down to the left
+const PIPE = [EXIT, { x: 600, y: 560 }, { x: 655, y: 640 }, { x: 676, y: 730 }, { x: 668, y: 790 }, { x: 632, y: railTop(632) - BR }];
+const slotX = (i) => 78 + i * (2 * BR + 10);
+const SET_COLOR = { A: '#f5c84c', B: '#2ec4b6' };
+
 function initDrum(n) {
+  if (drum.flying) drum.flying.finish(true);
   drum.balls = [];
+  drum.out = [];
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, d = Math.random() * (drum.R - 40);
-    drum.balls.push({ n: i + 1, x: 360 + Math.cos(a) * d, y: 360 + Math.sin(a) * d, vx: 0, vy: 0, set: null });
+    drum.balls.push({ n: i + 1, x: drum.cx + Math.cos(a) * d, y: drum.cy + Math.sin(a) * d, vx: 0, vy: 0 });
   }
 }
+
+function drawBall(c, x, y, r, n, color, rot = 0) {
+  const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(1, color);
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  c.save(); c.translate(x, y); c.rotate(rot);
+  c.fillStyle = '#111'; c.font = `bold ${Math.round(r * 0.88)}px Inter, sans-serif`;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(n, 0, 1);
+  c.restore();
+}
+
+function strokePath(c, pts) {
+  c.beginPath(); c.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+    c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+  }
+  const last = pts[pts.length - 1]; c.lineTo(last.x, last.y);
+}
+
+function drawMachine(c) {
+  const { cx, cy, R } = drum;
+  // Pedestal
+  const pg = c.createLinearGradient(0, cy + R, 0, 760);
+  pg.addColorStop(0, '#3a3220'); pg.addColorStop(1, '#1a1710');
+  c.fillStyle = pg;
+  c.beginPath(); c.moveTo(cx - 40, cy + R - 10); c.lineTo(cx + 40, cy + R - 10); c.lineTo(cx + 50, 680); c.lineTo(cx - 50, 680); c.fill();
+  c.beginPath(); c.moveTo(cx - 150, 760); c.lineTo(cx + 150, 760); c.lineTo(cx + 110, 680); c.lineTo(cx - 110, 680); c.fill();
+  c.strokeStyle = 'rgba(245,200,76,.55)'; c.lineWidth = 4;
+  c.beginPath(); c.moveTo(cx - 150, 760); c.lineTo(cx + 150, 760); c.stroke();
+  // Rail
+  c.lineCap = 'round';
+  c.strokeStyle = '#4a4226'; c.lineWidth = 12;
+  c.beginPath(); c.moveTo(30, railTop(30) + 6); c.lineTo(680, railTop(680) + 6); c.stroke();
+  c.strokeStyle = 'rgba(245,200,76,.8)'; c.lineWidth = 4;
+  c.beginPath(); c.moveTo(30, railTop(30)); c.lineTo(680, railTop(680)); c.stroke();
+  c.beginPath(); c.moveTo(30, railTop(30)); c.lineTo(30, railTop(30) - 40); c.stroke();   // end stop
+}
+
+function drawTube(c, front) {
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  if (!front) {
+    c.strokeStyle = 'rgba(15,22,41,.9)'; c.lineWidth = 2 * BR + 18; strokePath(c, PIPE); c.stroke();
+    c.strokeStyle = 'rgba(120,150,255,.10)'; c.lineWidth = 2 * BR + 8; strokePath(c, PIPE); c.stroke();
+  } else {
+    c.strokeStyle = 'rgba(245,200,76,.45)'; c.lineWidth = 3;
+    c.save(); c.translate(-BR - 7, 0); strokePath(c, PIPE); c.stroke(); c.restore();
+    c.save(); c.translate(BR + 7, 0); strokePath(c, PIPE); c.stroke(); c.restore();
+    c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 10; strokePath(c, PIPE); c.stroke();
+  }
+}
+
 function tickDrum() {
   const c = document.getElementById('drum').getContext('2d');
-  c.clearRect(0, 0, 720, 720);
-  const g = c.createRadialGradient(300, 260, 40, 360, 360, drum.R + 10);
-  g.addColorStop(0, 'rgba(120,150,255,.10)'); g.addColorStop(1, 'rgba(20,30,70,.55)');
-  c.fillStyle = g; c.beginPath(); c.arc(360, 360, drum.R + 8, 0, 7); c.fill();
-  c.lineWidth = 6; c.strokeStyle = 'rgba(245,200,76,.55)'; c.stroke();
+  const { cx, cy, R, r } = drum;
+  c.clearRect(0, 0, 720, 900);
+  drawMachine(c);
+  drawTube(c, false);
+
+  // Globe glass
+  const g = c.createRadialGradient(cx - 70, cy - 90, 30, cx, cy, R + 10);
+  g.addColorStop(0, 'rgba(120,150,255,.14)'); g.addColorStop(1, 'rgba(20,30,70,.6)');
+  c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R + 8, 0, 7); c.fill();
+
+  // Physics: jitter, gravity when calm, wall bounce, ball-to-ball collisions
   const gravity = drum.agitation < 0.5 ? 0.18 : 0;
   for (const b of drum.balls) {
     b.vx += (Math.random() - 0.5) * drum.agitation * 3;
     b.vy += (Math.random() - 0.5) * drum.agitation * 3 + gravity;
     b.vx *= 0.985; b.vy *= 0.985;
     b.x += b.vx; b.y += b.vy;
-    const dx = b.x - 360, dy = b.y - 360, d = Math.hypot(dx, dy), lim = drum.R - drum.r;
+    const dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy), lim = R - r;
     if (d > lim) {
       const nx = dx / d, ny = dy / d;
-      b.x = 360 + nx * lim; b.y = 360 + ny * lim;
+      b.x = cx + nx * lim; b.y = cy + ny * lim;
       const dot = b.vx * nx + b.vy * ny;
       b.vx -= 1.8 * dot * nx; b.vy -= 1.8 * dot * ny;
     }
   }
-  for (const b of drum.balls) {
-    const col = b.n % 2 ? '#f5c84c' : '#2ec4b6';
-    const bg = c.createRadialGradient(b.x - 6, b.y - 6, 2, b.x, b.y, drum.r);
-    bg.addColorStop(0, '#fff'); bg.addColorStop(1, col);
-    c.fillStyle = bg; c.beginPath(); c.arc(b.x, b.y, drum.r, 0, 7); c.fill();
-    c.fillStyle = '#111'; c.font = 'bold 15px Inter'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(b.n, b.x, b.y + 1);
+  const B = drum.balls, min = r * 2;
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+    const a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+    if (d2 >= min * min || d2 === 0) continue;
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, push = (min - d) / 2;
+    a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+    const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (rel < 0) { const k = rel * 0.9; a.vx += k * nx; a.vy += k * ny; b.vx -= k * nx; b.vy -= k * ny; }
   }
+  for (const b of B) drawBall(c, b.x, b.y, r, b.n, '#c9d2e6');
+
+  // Globe rim, shine and exit hole
+  c.strokeStyle = 'rgba(245,200,76,.6)'; c.lineWidth = 6; c.beginPath(); c.arc(cx, cy, R + 8, 0, 7); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 10;
+  c.beginPath(); c.arc(cx, cy, R - 22, Math.PI * 1.1, Math.PI * 1.45); c.stroke();
+  c.fillStyle = '#05070f'; c.beginPath(); c.arc(EXIT.x, EXIT.y, BR * 0.9, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(245,200,76,.8)'; c.lineWidth = 4; c.stroke();
+
+  // Drawn balls resting on the rail
+  for (const o of drum.out) drawBall(c, o.x, o.y, BR, o.n, SET_COLOR[o.set], o.rot);
+
+  // The ball on its way out
+  const f = drum.flying;
+  if (f) {
+    const t = Math.min(1, (performance.now() - f.t0) / f.dur);
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;   // ease in-out
+    const p = pointAt(f, e * f.len);
+    const grow = Math.min(1, (e * f.len) / f.cum[2]);
+    const rad = r + (BR - r) * grow;
+    const color = grow < 1 ? '#c9d2e6' : SET_COLOR[f.set];
+    drawBall(c, p.x, p.y, rad, f.n, color, e * f.spin);   // whole turns, so it lands upright
+    if (t >= 1) f.finish(false);
+  }
+  drawTube(c, true);
   requestAnimationFrame(tickDrum);
 }
-function trayBall(n, set) {
-  const el = document.createElement('div');
-  el.className = 'tball';
-  el.title = set === 'A' ? 'Record set' : 'Max PF set';
-  el.style.background = `radial-gradient(circle at 35% 30%, #fff, ${set === 'A' ? '#f5c84c' : '#2ec4b6'})`;
-  el.textContent = n;
-  document.getElementById('tray').appendChild(el);
+
+function pointAt(f, dist) {
+  let i = 1;
+  while (i < f.cum.length - 1 && f.cum[i] < dist) i++;
+  const a = f.pts[i - 1], b = f.pts[i], seg = f.cum[i] - f.cum[i - 1] || 1;
+  const k = Math.min(1, Math.max(0, (dist - f.cum[i - 1]) / seg));
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+}
+
+// Take ball n out of the globe and roll it to the next rail slot. Resolves when it lands.
+function popBall(n, set, instant = false) {
+  const idx = drum.balls.findIndex((b) => b.n === n);
+  const src = idx >= 0 ? { x: drum.balls[idx].x, y: drum.balls[idx].y } : { ...INNER };
+  if (idx >= 0) drum.balls.splice(idx, 1);
+  const x = slotX(drum.out.length);
+  const dest = { x, y: railTop(x) - BR };
+  const landed = { n, set, x: dest.x, y: dest.y, rot: 0 };
+  if (instant) { drum.out.push(landed); return Promise.resolve(); }
+  const pts = [src, INNER, ...PIPE, dest];
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  return new Promise((resolve) => {
+    const len = cum[cum.length - 1];
+    const f = { n, set, pts, cum, len, spin: Math.max(1, Math.round(len / BR / (2 * Math.PI))) * 2 * Math.PI, t0: performance.now(), dur: 2400, done: false };
+    f.finish = (cancelled) => {
+      if (f.done) return;
+      f.done = true;
+      if (drum.flying === f) drum.flying = null;
+      if (!cancelled) drum.out.push(landed);
+      resolve();
+    };
+    drum.flying = f;
+    setTimeout(() => f.finish(false), f.dur + 400);   // still lands if the tab is in the background
+  });
 }
 
 /* ======================= RENDER ======================= */
@@ -501,10 +698,8 @@ function renderHeader() {
 }
 
 function renderField() {
-  const n = M.pool.length;
   const head = `<tr><th>Team</th><th>Record</th><th class="num">PF</th><th class="num">Max PF</th>
-    <th class="num">Set A</th><th class="num">Set B</th><th class="num">Balls</th>
-    ${Array.from({ length: n }, (_, i) => `<th class="num">#${i + 1}</th>`).join('')}<th>Pick owner</th></tr>`;
+    <th class="num">Set A</th><th class="num">Set B</th><th class="num">Balls</th><th>Pick owner</th></tr>`;
   const rows = [...M.pool].sort((a, b) => M.preRank.get(a.rid) - M.preRank.get(b.rid)).map((t) => {
     const prot = M.protections.find((p) => p.pickOf === t.rid);
     const swapTarget = M.protections.find((p) => p.swapWithPickOf === t.rid);
@@ -513,14 +708,29 @@ function renderField() {
       <td>${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}</td>
       <td class="num">${fmt(t.pf)}</td><td class="num">${fmt(t.mpf)}</td>
       <td class="num balls-a">${t.ballsA}</td><td class="num balls-b">${t.ballsB}</td><td class="num total">${t.balls}</td>
-      ${M.odds[t.rid].map((o) => `<td class="num">${pct(o)}</td>`).join('')}
-      <td><div class="owner-note">${ownerLine(t.rid, t.owner)}</div>
+      <td class="owner-cell"><div class="owner-note">${ownerLine(t.rid, t.owner)}</div>
         ${prot ? `<span class="prot">Top-${prot.protectedThrough} protected · swaps with ${esc(nameOf(prot.swapWithPickOf))}</span>` : ''}
         ${swapTarget ? `<span class="prot">Swap partner if ${esc(nameOf(swapTarget.pickOf))} lands top-${swapTarget.protectedThrough}</span>` : ''}
       </td></tr>`;
   }).join('');
   $('oddsTable').innerHTML = head + rows;
   $('field').classList.remove('hidden');
+  renderInfo();
+}
+
+function renderInfo() {
+  const n = M.pool.length;
+  const ranked = [...M.pool].sort((a, b) => M.preRank.get(a.rid) - M.preRank.get(b.rid));
+  const grid = $('oddsBars');
+  grid.style.setProperty('--n', n);
+  const head = `<div></div>` + Array.from({ length: n }, (_, i) => `<div class="oh">#${i + 1}</div>`).join('');
+  grid.innerHTML = head + ranked.map((t) => {
+    const o = M.odds[t.rid];
+    const best = o.indexOf(Math.max(...o));
+    return `<div class="oteam">${avatar(t, 'av sm')}<span class="tname">${esc(t.name)}</span></div>`
+      + o.map((p, i) => `<div class="ocell ${i === best ? 'best' : ''}"><div class="opct">${pct(p)}</div>
+          <div class="otrack"><div class="ofill" style="width:${p * 100}%"></div></div></div>`).join('');
+  }).join('');
 }
 
 function buildCards() {
@@ -530,13 +740,78 @@ function buildCards() {
     const pick = i + 1;
     return `<div class="card ${pick === 1 ? 'top' : ''}" id="card-${pick}">
       <div class="inner"><div class="face front"><div class="pk">#${pick}</div><div class="q">SEALED</div></div>
-      <div class="face back"></div></div></div>`;
+      <div class="face back"></div></div><div class="flash"></div></div>`;
   }).join('');
 }
 
-function revealCard(slot) {
+// Build-up before each flip (ms). Pick #1 gets a longer one.
+const chargeMs = (pick) => (pick === 1 ? 2800 : 1800);
+const FLIP_MS = 1500;
+const LIFT_MS = 700;        // card travels to / from the middle of the screen
+const SHOW_MS = 1800;       // time the revealed card stays in the middle
+// Total time a dramatic reveal takes before the card flips over.
+const leadMs = (pick) => LIFT_MS + chargeMs(pick);
+
+function confetti(card) {
+  const colors = ['#f5c84c', '#ffe08a', '#2ec4b6', '#ffffff', '#ff4d5e'];
+  for (let i = 0; i < 46; i++) {
+    const el = document.createElement('span');
+    el.className = 'confetti';
+    const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 180;
+    el.style.setProperty('--dx', `${Math.cos(a) * d}px`);
+    el.style.setProperty('--dy', `${Math.sin(a) * d - 60}px`);
+    el.style.setProperty('--rot', `${Math.round(Math.random() * 720 - 360)}deg`);
+    el.style.background = colors[i % colors.length];
+    el.style.animationDelay = `${Math.random() * 0.15}s`;
+    card.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  }
+}
+
+// dramatic: build-up, spotlight, slow flip, flash. Otherwise (late joiners) just turn the card.
+async function revealCard(slot, dramatic = false) {
   const pick = slot.pick, t = M.byRid[slot.rid], card = $(`card-${pick}`);
   if (!t || !card) return;
+  fillCardBack(slot, t, card);
+  if (!dramatic) { requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('revealed'))); return; }
+  const cards = $('cards'), backdrop = $('backdrop');
+  card.classList.add('dramatic');
+  cards.classList.add('focus');
+
+  // 1. Pull the card up to the middle of the screen
+  const r = card.getBoundingClientRect();
+  const scale = Math.min(1.8, (innerHeight * 0.62) / r.height, (innerWidth * 0.86) / r.width);
+  const dx = innerWidth / 2 - (r.left + r.width / 2), dy = innerHeight / 2 - (r.top + r.height / 2);
+  backdrop.classList.add('show');
+  card.classList.add('center');
+  card.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+  await sleep(LIFT_MS);
+  if (!card.isConnected) return;
+
+  // 2. Build-up
+  card.classList.add('charging');
+  await sleep(chargeMs(pick));
+  if (!card.isConnected) return;
+
+  // 3. Flip; the flash and the details arrive together as the back face turns into view
+  card.classList.remove('charging');
+  card.classList.add('revealed');
+  await sleep(FLIP_MS * 0.13);   // ~90°: the back face is just turning into view
+  card.classList.add('burst');
+  if (pick === 1) confetti(card);
+  await sleep(FLIP_MS * 0.87 + SHOW_MS);
+  if (!card.isConnected) return;
+
+  // 4. Send it back to its spot
+  card.style.transform = '';
+  backdrop.classList.remove('show');
+  await sleep(LIFT_MS);
+  card.classList.remove('center');
+  cards.classList.remove('focus');
+}
+
+function fillCardBack(slot, t, card) {
+  const pick = slot.pick;
   const delta = M.preRank.get(t.rid) - pick;
   const move = delta > 0 ? `<div class="move up">▲ Up ${delta}</div>` : delta < 0 ? `<div class="move down">▼ Down ${-delta}</div>` : `<div class="move same">— Held slot</div>`;
   // Show the pre-swap owner until #1 is revealed, so the protection outcome isn't given away early.
@@ -544,7 +819,6 @@ function revealCard(slot) {
   card.querySelector('.back').innerHTML = `<div class="pk">PICK #${pick}</div>${avatar(t)}<div class="tname">${esc(t.name)}</div>
     <div class="tmgr">${t.wins}-${t.losses} · ${t.balls} balls</div>${move}
     <div class="own" id="own-${pick}">${ownerLine(t.rid, owner)}</div>`;
-  requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('revealed')));
 }
 
 function showSwap() {
@@ -561,8 +835,9 @@ function showSwap() {
   }
 }
 
-function renderFinal() {
-  $('finalTitle').textContent = PRACTICE ? 'Practice Results' : 'Official Lottery Results';
+function renderFinal(mock = false) {
+  $('finalTitle').textContent = mock ? 'Mock Lottery Results (not official)' : PRACTICE ? 'Practice Results' : 'Official Lottery Results';
+  $('finalSec').classList.toggle('mock', mock);
   $('finalList').innerHTML = RESULT.slots.map((s) => {
     const t = M.byRid[s.rid];
     const o = s.owner === s.rid ? '' : ` → <b>${esc(nameOf(s.owner))}</b>${s.swappedFrom ? ' (protection swap)' : ''}`;
@@ -572,7 +847,9 @@ function renderFinal() {
   const log = RESULT.draws.map((d) => d.ball
     ? `Draw ${d.pick}: ball #${d.ball} (${d.set === 'A' ? 'record set' : 'max PF set'}) → ${esc(nameOf(d.rid))}`
     : `Pick ${d.pick}: ${esc(nameOf(d.rid))} (last team remaining)`).join('<br>');
-  $('drawLog').innerHTML = `<b>Draw log</b><br>${log}
+  $('drawLog').innerHTML = mock
+    ? `<b>Draw log</b><br>${log}<div class="verify">Mock run using your browser's random numbers. The official drawing uses its own public random number at ${esc(whenText())}.</div>`
+    : `<b>Draw log</b><br>${log}
     <div class="verify">Random seed: drand quicknet round <a href="${beaconUrl(ROUND)}" target="_blank" rel="noopener">#${ROUND}</a>,
     published ${esc(new Date(roundTime(ROUND)).toLocaleString())}. Randomness ${esc(BEACON.randomness)}.
     Anyone can confirm this value at the link; the draw is computed from it, so every viewer gets the same result.</div>`;
@@ -580,7 +857,7 @@ function renderFinal() {
 }
 
 /* ======================= SCHEDULE ======================= */
-const MIX_MS = 2600, GAP_MS = 1400, HOLD_MS = 700;
+const MIX_MS = 2600, GAP_MS = 1000, HOLD_MS = 600;
 const LATE_MS = 20000;   // joined this long after the start → skip the ball animation
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sleepUntil = async (t) => { while (Date.now() < t) await sleep(Math.min(250, t - Date.now())); };
@@ -627,41 +904,104 @@ function tick() {
     $('cdLabel').textContent = PRACTICE ? 'Practice run complete' : 'The lottery is complete';
     cdTime.textContent = 'Results below';
     cdTime.classList.remove('final');
-  } else if (phase === 'revealing' && nextReveal && nextReveal.at > now) {
-    $('cdLabel').textContent = `Live now · Pick #${nextReveal.pick} revealed in`;
-    cdTime.innerHTML = fmtDur(nextReveal.at - now);
-    cdTime.classList.toggle('final', nextReveal.at - now <= 5000);
   } else {
     $('cdLabel').textContent = 'Live now';
     cdTime.textContent = phase === 'drawing' ? 'Drawing…' : 'Revealing…';
     cdTime.classList.remove('final');
   }
   const nc = $('nextCd');
-  if (phase === 'revealing' && nextReveal && nextReveal.at > now) {
-    nc.classList.remove('hidden');
-    $('nextLabel').textContent = `Pick #${nextReveal.pick} revealed in`;
-    $('nextTime').textContent = fmtDur(nextReveal.at - now);
-  } else if (phase === 'countdown' && DRAW_AT - now < 3600 * 1000) {
+  if (phase === 'countdown' && DRAW_AT - now < 3600 * 1000) {
     nc.classList.remove('hidden');
     $('nextLabel').textContent = 'Balls start drawing in';
     $('nextTime').textContent = fmtDur(DRAW_AT - now);
   } else nc.classList.add('hidden');
+
+  // Mock controls: only before the official draw, closed in its final minute.
+  const mockOpen = phase === 'countdown' && DRAW_AT - now >= MOCK_CUTOFF_MS;
+  $('mockBar').classList.toggle('hidden', phase !== 'countdown');
+  const mb = $('mockBtn');
+  mb.disabled = !mockOpen || mockRunning;
+  mb.textContent = !mockOpen ? 'Mock runs closed: official drawing is about to start'
+                 : mockRunning ? 'Mock in progress…'
+                 : RESULT ? 'Run Another Mock' : 'Simulate a Mock Lottery';
+  $('mockClear').classList.toggle('hidden', !RESULT || mockRunning || phase !== 'countdown');
 }
 
 async function animateBalls(balls, instant) {
   if (!instant) { setStatus('<b>Mixing the balls…</b>'); drum.agitation = 2.2; await sleep(MIX_MS); }
   for (let i = 0; i < balls.length; i++) {
     if (!instant) { setStatus(`<b>Drawing ball ${i + 1} of ${balls.length}…</b>`); await sleep(GAP_MS); }
-    drum.balls = drum.balls.filter((b) => b.n !== balls[i].n);
-    trayBall(balls[i].n, balls[i].set);
+    await popBall(balls[i].n, balls[i].set, instant);
     if (!instant) await sleep(HOLD_MS);
   }
   drum.agitation = 0.15;
 }
 
+/* ======================= MOCK LOTTERY (viewer-only, before the official draw) ======================= */
+const COUNTDOWN_STATUS = 'The drawing runs automatically. Keep this page open; no refresh needed.';
+const MOCK_CUTOFF_MS = 60000;   // no new mocks in the last minute before the official draw
+let mockToken = 0, mockRunning = false;
+const mockRng = (n) => {        // unbiased, from the browser's cryptographic RNG
+  const max = Math.floor(0x100000000 / n) * n, buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0] >= max);
+  return buf[0] % n;
+};
+
+function clearStage() {
+  $('banner').classList.remove('show');
+  $('finalSec').classList.add('hidden');
+  $('finalSec').classList.remove('mock');
+  $('mockRibbon').classList.add('hidden');
+  $('backdrop').classList.remove('show');
+  $('cards').classList.remove('focus');
+  drum.agitation = 0.15;
+  initDrum(totalBalls());
+  buildCards();
+}
+
+async function runMock() {
+  if (phase !== 'countdown' || DRAW_AT - Date.now() < MOCK_CUTOFF_MS) return;
+  const my = ++mockToken;
+  const alive = () => my === mockToken && phase === 'countdown';
+  mockRunning = true; tick();
+  clearStage();
+  $('mockRibbon').classList.remove('hidden');
+  RESULT = runDraw(mockRng);
+  const n = M.pool.length;
+  setStatus('<b>Mock lottery:</b> mixing the balls…');
+  drum.agitation = 2.2; await sleep(1600); if (!alive()) return;
+  for (const d of RESULT.draws.filter((x) => x.ball)) {
+    setStatus('<b>Mock lottery:</b> drawing a ball…');
+    await sleep(900); if (!alive()) return;
+    await popBall(d.ball, d.set); if (!alive()) return;
+    await sleep(400); if (!alive()) return;
+  }
+  drum.agitation = 0.15;
+  for (let p = n; p >= 1; p--) {
+    setStatus(`<b>Mock lottery:</b> and pick #${p} goes to…`);
+    await sleep(p === 1 ? 1400 : 900); if (!alive()) return;
+    await revealCard(RESULT.slots[p - 1], true); if (!alive()) return;
+  }
+  await sleep(1000); if (!alive()) return;
+  showSwap();
+  renderFinal(true);
+  setStatus('<b>Mock lottery complete.</b> Run another, or clear it. The official drawing is unaffected.');
+  mockRunning = false; tick();
+}
+
+function clearMock() {
+  mockToken++;
+  mockRunning = false;
+  RESULT = null;
+  clearStage();
+  if (phase === 'countdown') setStatus(COUNTDOWN_STATUS);
+  tick();
+}
+
 async function runShow() {
-  setStatus(`The drawing runs automatically. Keep this page open; no refresh needed.`);
+  setStatus(COUNTDOWN_STATUS);
   await sleepUntil(DRAW_AT);
+  clearMock();             // the official drawing always takes over the stage
   phase = 'drawing';
   setStatus('<b>Starting the drawing…</b>');
 
@@ -684,12 +1024,15 @@ async function runShow() {
   for (let i = 0; i < n; i++) {
     const pick = n - i;
     nextReveal = { pick, at: DRAW_AT + 1000 * CONFIG.revealAtSec[i] };
-    await sleepUntil(nextReveal.at);
-    revealCard(RESULT.slots[pick - 1]);
+    // The build-up starts early so the card turns over right as the countdown hits zero.
+    await sleepUntil(nextReveal.at - leadMs(pick));
+    const onTime = !late && Date.now() <= nextReveal.at + 8000;   // late joiners skip the build-up; a slightly slow draw still gets it
+    if (onTime) setStatus(`<b>And pick #${pick} goes to…</b>`);
+    await revealCard(RESULT.slots[pick - 1], onTime);
     setStatus(pick === 1 ? '<b>Pick #1 revealed!</b>' : `Pick #${pick} revealed.`);
   }
   nextReveal = null;
-  await sleepUntil(DRAW_AT + 1000 * (CONFIG.revealAtSec[n - 1] + 2.5));
+  await sleepUntil(DRAW_AT + 1000 * (CONFIG.revealAtSec[n - 1] + 5));
   showSwap();
   phase = 'complete';
   setStatus('<b>Lottery complete.</b>');
@@ -730,6 +1073,8 @@ function connectPresence() {
   initDrum(totalBalls());
   buildCards();
   requestAnimationFrame(tickDrum);
+  $('mockBtn').onclick = runMock;
+  $('mockClear').onclick = clearMock;
   tick(); setInterval(tick, 250);
   connectPresence();
   runShow();
