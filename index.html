@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Shadynasty Draft Lottery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #070b17;
+    --panel: #0f1629;
+    --panel-2: #151e38;
+    --line: #26304f;
+    --text: #e9ecf5;
+    --muted: #8a93b0;
+    --gold: #f5c84c;
+    --teal: #2ec4b6;
+    --red: #ff4d5e;
+    --green: #3ddc84;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--text); font-family: Inter, system-ui, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1b2752 0%, var(--bg) 60%) fixed;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { text-align: center; margin-bottom: 26px; }
+  .eyebrow { letter-spacing: .35em; font-size: 12px; color: var(--gold); font-weight: 800; text-transform: uppercase; }
+  h1 { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: clamp(38px, 6vw, 72px); margin: 6px 0 4px; letter-spacing: .02em; line-height: 1;
+       background: linear-gradient(180deg, #fff 0%, #ffe9a8 55%, var(--gold) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .pill { display: inline-block; margin-top: 12px; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  .pill.preview { background: rgba(255,77,94,.12); color: var(--red); border: 1px solid rgba(255,77,94,.4); }
+  .pill.official { background: rgba(61,220,132,.12); color: var(--green); border: 1px solid rgba(61,220,132,.4); }
+
+  section { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 22px; }
+  h2 { font-family: Anton, Impact, sans-serif; font-weight: 400; letter-spacing: .04em; font-size: 24px; margin: 0 0 14px; }
+  h2 small { font-family: Inter, sans-serif; font-size: 12px; color: var(--muted); letter-spacing: 0; margin-left: 8px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 8px; border-bottom: 1px solid rgba(38,48,79,.6); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .team { display: flex; align-items: center; gap: 10px; }
+  .av { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #222b48; display: inline-grid; place-items: center; font-weight: 800; font-size: 12px; flex: none; }
+  .tname { font-weight: 700; }
+  .tmgr { color: var(--muted); font-size: 12px; }
+  .balls-a { color: var(--gold); font-weight: 800; }
+  .balls-b { color: var(--teal); font-weight: 800; }
+  .total { font-weight: 800; font-size: 16px; }
+  .owner-note { font-size: 12px; color: var(--muted); }
+  .owner-note b { color: var(--text); }
+  .prot { display: inline-block; margin-top: 3px; font-size: 11px; color: var(--gold); border: 1px solid rgba(245,200,76,.35); border-radius: 6px; padding: 1px 6px; }
+  .scroll { overflow-x: auto; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+  .stage { display: grid; grid-template-columns: 380px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+  .drum-box { text-align: center; }
+  canvas { width: 360px; height: 360px; max-width: 100%; }
+  .tray { display: flex; justify-content: center; gap: 10px; min-height: 58px; margin-top: 8px; }
+  .tball { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #111; font-size: 15px;
+           box-shadow: inset -6px -8px 14px rgba(0,0,0,.35), inset 4px 5px 10px rgba(255,255,255,.55), 0 6px 18px rgba(0,0,0,.4);
+           animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { transform: translateY(-40px) scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+  .controls { display: flex; flex-direction: column; gap: 12px; }
+  .status { font-size: 15px; color: var(--muted); min-height: 22px; }
+  .status b { color: var(--text); }
+  button { font-family: Anton, Impact, sans-serif; letter-spacing: .06em; font-size: 20px; padding: 14px 22px; border-radius: 12px; border: 0; cursor: pointer;
+           background: linear-gradient(180deg, #ffe08a, var(--gold)); color: #1a1405; box-shadow: 0 8px 24px rgba(245,200,76,.25); transition: transform .1s, filter .2s; }
+  button:hover:not(:disabled) { filter: brightness(1.08); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { filter: grayscale(1) brightness(.6); cursor: not-allowed; box-shadow: none; }
+  button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-size: 14px; padding: 8px 14px; box-shadow: none; font-family: Inter, sans-serif; font-weight: 600; letter-spacing: 0; }
+
+  .cards { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 14px; margin-top: 22px; }
+  @media (max-width: 860px) { .cards { grid-template-columns: 1fr 1fr; } }
+  .card { perspective: 1000px; height: 250px; }
+  .inner { position: relative; width: 100%; height: 100%; transition: transform .9s cubic-bezier(.3,1.3,.5,1); transform-style: preserve-3d; }
+  .card.revealed .inner { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 14px; border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .front { background: repeating-linear-gradient(135deg, #121a33 0 12px, #10172d 12px 24px); }
+  .front .pk { font-family: Anton, sans-serif; font-size: 64px; color: var(--gold); line-height: 1; }
+  .front .q { color: var(--muted); font-size: 12px; letter-spacing: .3em; margin-top: 8px; }
+  .back { transform: rotateY(180deg); background: linear-gradient(180deg, #1c2850, #111833); }
+  .card.top .back { background: radial-gradient(400px 220px at 50% 0%, rgba(245,200,76,.35), transparent 70%), linear-gradient(180deg, #2a2a12, #111833); border-color: rgba(245,200,76,.6); }
+  .back .pk { font-family: Anton, sans-serif; font-size: 22px; color: var(--gold); letter-spacing: .05em; }
+  .back .av { width: 64px; height: 64px; margin: 8px 0; font-size: 20px; }
+  .back .tname { font-size: 17px; }
+  .move { font-size: 12px; font-weight: 800; margin-top: 4px; }
+  .move.up { color: var(--green); } .move.down { color: var(--red); } .move.same { color: var(--muted); }
+  .own { margin-top: 10px; font-size: 12px; color: var(--muted); transition: color .4s; }
+  .own b { color: var(--text); }
+  .own.swapped { color: var(--gold); animation: flash 1.2s ease 2; }
+  .own.swapped b { color: var(--gold); }
+  @keyframes flash { 50% { text-shadow: 0 0 14px var(--gold); } }
+
+  .banner { display: none; margin-top: 18px; padding: 16px 18px; border-radius: 12px; background: rgba(245,200,76,.1); border: 1px solid rgba(245,200,76,.45); color: #ffe8a3; font-size: 15px; animation: pop .5s ease; }
+  .banner.show { display: block; }
+  .banner strong { font-family: Anton, sans-serif; font-weight: 400; letter-spacing: .06em; font-size: 20px; display: block; color: var(--gold); margin-bottom: 4px; }
+
+  .final ol { margin: 0; padding: 0; list-style: none; }
+  .final li { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid rgba(38,48,79,.6); }
+  .final .n { font-family: Anton, sans-serif; font-size: 28px; width: 44px; color: var(--gold); }
+  .log { margin-top: 14px; font-size: 13px; color: var(--muted); line-height: 1.7; }
+  .err { color: var(--red); white-space: pre-wrap; }
+  .hidden { display: none !important; }
+  .pill.live { background: rgba(255,77,94,.15); color: #fff; border: 1px solid rgba(255,77,94,.6); margin-left: 8px; }
+  .pill.live::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-right: 8px; vertical-align: 0; animation: blink 1.4s infinite; }
+  .pill.host { background: rgba(245,200,76,.12); color: var(--gold); border: 1px solid rgba(245,200,76,.45); margin-left: 8px; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .signin { display: flex; flex-direction: column; gap: 10px; }
+  .signin .hint { font-size: 13px; color: var(--muted); }
+  .signin input { font: inherit; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: #0b1122; color: var(--text); }
+  .hostbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow" id="eyebrow">Loading league…</div>
+    <h1 id="title">Draft Lottery</h1>
+    <div class="sub" id="sub"></div>
+    <div id="statusPill"></div>
+  </header>
+
+  <div id="error" class="err"></div>
+
+  <section id="field" class="hidden">
+    <h2>The Field <small id="fieldNote"></small></h2>
+    <div class="scroll"><table id="oddsTable"></table></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--gold)"></span>Set A: 50 balls by record, then points for</span>
+      <span><span class="dot" style="background:var(--teal)"></span>Set B: 50 balls by max points for</span>
+      <span>Odds = exact chance of landing each pick (all picks drawn; a drawn team's balls are removed)</span>
+    </div>
+  </section>
+
+  <section id="stageSec" class="hidden">
+    <h2>Lottery Drawing</h2>
+    <div class="stage">
+      <div class="drum-box">
+        <canvas id="drum" width="720" height="720"></canvas>
+        <div class="tray" id="tray"></div>
+      </div>
+      <div class="controls">
+        <div class="status" id="status"></div>
+        <form id="signin" class="signin hidden">
+          <div class="hint">Host sign-in: only the commissioner can run the lottery.</div>
+          <input type="email" id="email" placeholder="Host email" autocomplete="username" required>
+          <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
+          <button type="submit">Sign In as Host</button>
+          <div class="err" id="signinErr"></div>
+        </form>
+        <button id="mainBtn" class="hidden">Run the Lottery</button>
+        <div id="hostbar" class="hostbar hidden">
+          <button class="ghost" id="resetBtn">Reset lottery</button>
+          <button class="ghost" id="copyLink">Copy viewer link</button>
+          <button class="ghost" id="signout">Sign out</button>
+        </div>
+        <div class="banner" id="banner"></div>
+      </div>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section id="finalSec" class="final hidden">
+    <h2>Official Lottery Results</h2>
+    <ol id="finalList"></ol>
+    <div class="log" id="drawLog"></div>
+  </section>
+
+  <footer>Data live from the Sleeper API · Random draws use the browser's cryptographic RNG</footer>
+</div>
+
+<script>
+/* ======================= CONFIG ======================= */
+const CONFIG = {
+  leagueId: '1337259820247416832',        // override with ?league=<id>
+  ballsPerSet: [33, 11, 4, 2],            // per 50-ball set, worst team → best team
+  // Pick protections, by Sleeper roster_id (stable across dynasty seasons).
+  // Cigs Inside? (roster 8) 1st, held by Cultivating Mass (roster 1), is top-1 protected:
+  // if it lands at #1 it swaps with Wiz-curious's (roster 5) pick.
+  protections: [
+    { pickOf: 8, heldBy: 1, protectedThrough: 1, swapWithPickOf: 5 },
+  ],
+  // Live sync. The publishable key is meant to be public; row-level security limits writes to the signed-in host.
+  supabaseUrl: 'https://xyylvsdeyytulldjwjez.supabase.co',
+  supabaseKey: 'sb_publishable_ogF7lI4K9wOnPUQEyWEjrA_IFLFfTzh',
+};
+// Viewers open the plain link; the commissioner opens it with ?host
+const IS_HOST = new URLSearchParams(location.search).has('host');
+
+/* ======================= DATA ======================= */
+const API = 'https://api.sleeper.app/v1';
+const getJSON = async (path) => {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(`Sleeper API ${path} → HTTP ${r.status}`);
+  return r.json();
+};
+const pts = (s, k) => (s[k] || 0) + (s[k + '_decimal'] || 0) / 100;
+const fmt = (x) => x.toFixed(2);
+const pct = (x) => (x * 100).toFixed(1) + '%';
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const leagueId = new URLSearchParams(location.search).get('league') || CONFIG.leagueId;
+const STORE_KEY = `shadynasty-lottery-host-${leagueId}`;   // host's sealed result (never published until revealed)
+let M = null;   // model
+
+async function load() {
+  const [league, users, rosters, bracket, traded, nfl] = await Promise.all([
+    getJSON(`/league/${leagueId}`),
+    getJSON(`/league/${leagueId}/users`),
+    getJSON(`/league/${leagueId}/rosters`),
+    getJSON(`/league/${leagueId}/winners_bracket`).catch(() => []),
+    getJSON(`/league/${leagueId}/traded_picks`),
+    getJSON(`/state/nfl`),
+  ]);
+
+  const userById = Object.fromEntries(users.map((u) => [u.user_id, u]));
+  const teams = rosters.map((r) => {
+    const u = userById[r.owner_id] || {};
+    const s = r.settings || {};
+    const meta = u.metadata || {};
+    const games = (s.wins || 0) + (s.losses || 0) + (s.ties || 0);
+    return {
+      rid: r.roster_id,
+      manager: u.display_name || `Team ${r.roster_id}`,
+      name: meta.team_name || u.display_name || `Team ${r.roster_id}`,
+      avatar: meta.avatar || (u.avatar ? `https://sleepercdn.com/avatars/thumbs/${u.avatar}` : null),
+      wins: s.wins || 0, losses: s.losses || 0, ties: s.ties || 0,
+      winPct: games ? ((s.wins || 0) + 0.5 * (s.ties || 0)) / games : 0,
+      pf: pts(s, 'fpts'), mpf: pts(s, 'ppts'),
+    };
+  });
+  const byRid = Object.fromEntries(teams.map((t) => [t.rid, t]));
+
+  // Best → worst: record, then points for.
+  const standings = [...teams].sort((a, b) => b.winPct - a.winPct || b.pf - a.pf);
+
+  // Playoff field: from Sleeper's bracket if fully seeded, else top N of standings.
+  const nPlayoff = league.settings.playoff_teams;
+  const bracketIds = new Set();
+  for (const m of bracket) if (m.r <= 2) for (const k of ['t1', 't2']) if (typeof m[k] === 'number') bracketIds.add(m[k]);
+  const playoffIds = bracketIds.size === nPlayoff ? bracketIds : new Set(standings.slice(0, nPlayoff).map((t) => t.rid));
+
+  // Lottery pool, worst → best by record then PF.
+  const pool = standings.filter((t) => !playoffIds.has(t.rid)).reverse();
+  if (pool.length !== CONFIG.ballsPerSet.length) {
+    throw new Error(`Lottery has ${pool.length} teams but CONFIG.ballsPerSet has ${CONFIG.ballsPerSet.length} entries.`);
+  }
+  const recordRank = new Map(pool.map((t, i) => [t.rid, i]));
+
+  // Set A: record then PF. Set B: max PF, ties ordered by record (worse record first).
+  const setA = assignBalls(pool, (t) => `${t.winPct}|${t.pf}`);
+  const orderB = [...pool].sort((a, b) => a.mpf - b.mpf || recordRank.get(a.rid) - recordRank.get(b.rid));
+  const setB = assignBalls(orderB, (t) => `${t.mpf}`);
+  for (const t of pool) { t.ballsA = setA.get(t.rid); t.ballsB = setB.get(t.rid); t.balls = t.ballsA + t.ballsB; }
+
+  // Pick ownership for next rookie draft (round 1).
+  const draftSeason = String(+league.season + 1);
+  const ownerOf = (rid) => {
+    const p = traded.find((x) => x.season === draftSeason && x.round === 1 && x.roster_id === rid);
+    return p ? p.owner_id : rid;
+  };
+  for (const t of pool) t.owner = ownerOf(t.rid);
+
+  const protections = CONFIG.protections.filter((p) =>
+    recordRank.has(p.pickOf) && recordRank.has(p.swapWithPickOf) && ownerOf(p.pickOf) === p.heldBy);
+
+  // Odds of each pick, honoring ball removal after each draw.
+  const odds = exactOdds(pool);
+  // Pre-lottery slot: rank by total balls (more balls = better slot), ties by record.
+  const preRank = new Map([...pool].sort((a, b) => b.balls - a.balls || recordRank.get(a.rid) - recordRank.get(b.rid)).map((t, i) => [t.rid, i + 1]));
+
+  const s = league.settings;
+  const regularSeasonOver = league.status !== 'in_season' || s.last_scored_leg >= s.playoff_week_start - 1;
+
+  M = { league, teams, byRid, pool, odds, preRank, protections, draftSeason, regularSeasonOver, lastWeek: s.last_scored_leg };
+}
+
+// Distribute CONFIG.ballsPerSet across teams in the given order (worst first).
+// Exact ties on `key` split their combined balls evenly; any odd ball goes to the team listed first.
+function assignBalls(ordered, key) {
+  const out = new Map();
+  let i = 0;
+  while (i < ordered.length) {
+    let j = i;
+    while (j + 1 < ordered.length && key(ordered[j + 1]) === key(ordered[i])) j++;
+    const k = j - i + 1;
+    const sum = CONFIG.ballsPerSet.slice(i, j + 1).reduce((a, b) => a + b, 0);
+    const base = Math.floor(sum / k);
+    for (let x = 0; x < k; x++) out.set(ordered[i + x].rid, base + (x < sum - base * k ? 1 : 0));
+    i = j + 1;
+  }
+  return out;
+}
+
+function exactOdds(pool) {
+  const odds = Object.fromEntries(pool.map((t) => [t.rid, Array(pool.length).fill(0)]));
+  const total = pool.reduce((a, t) => a + t.balls, 0);
+  const rec = (remaining, left, prob, slot) => {
+    if (remaining.length === 1) { odds[remaining[0].rid][slot] += prob; return; }
+    for (const t of remaining) {
+      if (!t.balls) continue;
+      const p = prob * t.balls / left;
+      odds[t.rid][slot] += p;
+      rec(remaining.filter((x) => x !== t), left - t.balls, p, slot + 1);
+    }
+  };
+  rec(pool, total, 1, 0);
+  return odds;
+}
+
+/* ======================= DRAW ======================= */
+function randInt(n) {   // unbiased integer in [0, n)
+  const max = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0] >= max);
+  return buf[0] % n;
+}
+
+function buildBalls(pool) {   // numbered balls 1..N: set A first, then set B
+  const balls = [];
+  for (const set of ['A', 'B']) for (const t of pool) for (let i = 0; i < (set === 'A' ? t.ballsA : t.ballsB); i++) balls.push({ rid: t.rid, set });
+  // Shuffle numbering so ball numbers don't reveal teams.
+  for (let i = balls.length - 1; i > 0; i--) { const j = randInt(i + 1); [balls[i], balls[j]] = [balls[j], balls[i]]; }
+  balls.forEach((b, i) => (b.n = i + 1));
+  return balls;
+}
+
+function runDraw() {
+  const balls = buildBalls(M.pool);
+  const drawn = new Set();
+  const draws = [];
+  while (drawn.size < M.pool.length - 1) {
+    const live = balls.filter((b) => !drawn.has(b.rid));
+    const ball = live[randInt(live.length)];
+    drawn.add(ball.rid);
+    draws.push({ pick: draws.length + 1, ball: ball.n, set: ball.set, rid: ball.rid });
+  }
+  const last = M.pool.find((t) => !drawn.has(t.rid));
+  draws.push({ pick: draws.length + 1, ball: null, rid: last.rid });
+
+  const slots = draws.map((d) => ({ pick: d.pick, rid: d.rid, owner: M.pool.find((t) => t.rid === d.rid).owner, swappedFrom: null }));
+  const triggered = [];
+  for (const p of M.protections) {
+    const a = slots.find((s) => s.rid === p.pickOf);
+    const b = slots.find((s) => s.rid === p.swapWithPickOf);
+    if (a.pick <= p.protectedThrough) {
+      const ao = a.owner; a.owner = b.owner; b.owner = ao;
+      a.swappedFrom = ao; b.swappedFrom = a.owner;
+      triggered.push({ ...p, aPick: a.pick, bPick: b.pick });
+    }
+  }
+  return { draws, slots, triggered, at: new Date().toISOString(), preview: !M.regularSeasonOver };
+}
+
+/* ======================= DRUM ANIMATION ======================= */
+const drum = { balls: [], agitation: 0.15, R: 330, r: 17 };
+function initDrum(n) {
+  drum.balls = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, d = Math.random() * (drum.R - 40);
+    drum.balls.push({ n: i + 1, x: 360 + Math.cos(a) * d, y: 360 + Math.sin(a) * d, vx: 0, vy: 0, set: null });
+  }
+}
+function tickDrum() {
+  const c = document.getElementById('drum').getContext('2d');
+  c.clearRect(0, 0, 720, 720);
+  const g = c.createRadialGradient(300, 260, 40, 360, 360, drum.R + 10);
+  g.addColorStop(0, 'rgba(120,150,255,.10)'); g.addColorStop(1, 'rgba(20,30,70,.55)');
+  c.fillStyle = g; c.beginPath(); c.arc(360, 360, drum.R + 8, 0, 7); c.fill();
+  c.lineWidth = 6; c.strokeStyle = 'rgba(245,200,76,.55)'; c.stroke();
+  const gravity = drum.agitation < 0.5 ? 0.18 : 0;
+  for (const b of drum.balls) {
+    b.vx += (Math.random() - 0.5) * drum.agitation * 3;
+    b.vy += (Math.random() - 0.5) * drum.agitation * 3 + gravity;
+    b.vx *= 0.985; b.vy *= 0.985;
+    b.x += b.vx; b.y += b.vy;
+    const dx = b.x - 360, dy = b.y - 360, d = Math.hypot(dx, dy), lim = drum.R - drum.r;
+    if (d > lim) {
+      const nx = dx / d, ny = dy / d;
+      b.x = 360 + nx * lim; b.y = 360 + ny * lim;
+      const dot = b.vx * nx + b.vy * ny;
+      b.vx -= 1.8 * dot * nx; b.vy -= 1.8 * dot * ny;
+    }
+  }
+  for (const b of drum.balls) {
+    const col = b.n % 2 ? '#f5c84c' : '#2ec4b6';
+    const bg = c.createRadialGradient(b.x - 6, b.y - 6, 2, b.x, b.y, drum.r);
+    bg.addColorStop(0, '#fff'); bg.addColorStop(1, col);
+    c.fillStyle = bg; c.beginPath(); c.arc(b.x, b.y, drum.r, 0, 7); c.fill();
+    c.fillStyle = '#111'; c.font = 'bold 15px Inter'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(b.n, b.x, b.y + 1);
+  }
+  requestAnimationFrame(tickDrum);
+}
+function trayBall(n, set) {
+  const el = document.createElement('div');
+  el.className = 'tball';
+  el.title = set === 'A' ? 'Record set' : 'Max PF set';
+  el.style.background = `radial-gradient(circle at 35% 30%, #fff, ${set === 'A' ? '#f5c84c' : '#2ec4b6'})`;
+  el.textContent = n;
+  document.getElementById('tray').appendChild(el);
+}
+
+/* ======================= RENDER ======================= */
+const $ = (id) => document.getElementById(id);
+const nameOf = (rid) => (M.byRid[rid] ? M.byRid[rid].name : `Team ${rid}`);
+const totalBalls = () => M.pool.reduce((a, t) => a + t.balls, 0);
+function avatar(t, cls = 'av') {
+  return t.avatar ? `<img class="${cls}" src="${esc(t.avatar)}" alt="">`
+                  : `<span class="${cls}">${esc(t.name.slice(0, 2).toUpperCase())}</span>`;
+}
+function ownerLine(rid, owner) {
+  return owner === rid ? 'Own pick' : `Owned by <b>${esc(nameOf(owner))}</b>`;
+}
+const setStatus = (html) => { $('status').innerHTML = html; };
+
+function renderHeader() {
+  $('eyebrow').textContent = M.league.name;
+  $('title').textContent = `${M.draftSeason} Draft Lottery`;
+  $('sub').textContent = `${M.pool.length} non-playoff teams · 100 lottery balls · all ${M.pool.length} picks drawn`;
+  $('statusPill').innerHTML = (M.regularSeasonOver
+    ? `<span class="pill official">Regular season final</span>`
+    : `<span class="pill preview">Preview · standings through week ${M.lastWeek}</span>`)
+    + `<span class="pill live hidden" id="livePill">Live</span>`
+    + (IS_HOST ? `<span class="pill host">Host mode</span>` : '');
+  $('fieldNote').textContent = M.regularSeasonOver ? 'final regular-season standings' : `live through week ${M.lastWeek}; will update when the regular season ends`;
+}
+
+function renderField() {
+  const n = M.pool.length;
+  const head = `<tr><th>Team</th><th>Record</th><th class="num">PF</th><th class="num">Max PF</th>
+    <th class="num">Set A</th><th class="num">Set B</th><th class="num">Balls</th>
+    ${Array.from({ length: n }, (_, i) => `<th class="num">#${i + 1}</th>`).join('')}<th>Pick owner</th></tr>`;
+  const rows = [...M.pool].sort((a, b) => M.preRank.get(a.rid) - M.preRank.get(b.rid)).map((t) => {
+    const prot = M.protections.find((p) => p.pickOf === t.rid);
+    const swapTarget = M.protections.find((p) => p.swapWithPickOf === t.rid);
+    return `<tr>
+      <td><div class="team">${avatar(t)}<div><div class="tname">${esc(t.name)}</div><div class="tmgr">${esc(t.manager)}</div></div></div></td>
+      <td>${t.wins}-${t.losses}${t.ties ? '-' + t.ties : ''}</td>
+      <td class="num">${fmt(t.pf)}</td><td class="num">${fmt(t.mpf)}</td>
+      <td class="num balls-a">${t.ballsA}</td><td class="num balls-b">${t.ballsB}</td><td class="num total">${t.balls}</td>
+      ${M.odds[t.rid].map((o) => `<td class="num">${pct(o)}</td>`).join('')}
+      <td><div class="owner-note">${ownerLine(t.rid, t.owner)}</div>
+        ${prot ? `<span class="prot">Top-${prot.protectedThrough} protected · swaps with ${esc(nameOf(prot.swapWithPickOf))}</span>` : ''}
+        ${swapTarget ? `<span class="prot">Swap partner if ${esc(nameOf(swapTarget.pickOf))} lands top-${swapTarget.protectedThrough}</span>` : ''}
+      </td></tr>`;
+  }).join('');
+  $('oddsTable').innerHTML = head + rows;
+  $('field').classList.remove('hidden');
+}
+
+function buildCards() {
+  const n = M.pool.length;
+  $('cards').style.setProperty('--n', n);
+  $('cards').innerHTML = Array.from({ length: n }, (_, i) => {
+    const pick = i + 1;
+    return `<div class="card ${pick === 1 ? 'top' : ''}" id="card-${pick}">
+      <div class="inner"><div class="face front"><div class="pk">#${pick}</div><div class="q">SEALED</div></div>
+      <div class="face back"></div></div></div>`;
+  }).join('');
+}
+
+function revealCard(pick, slot) {
+  const t = M.byRid[slot.rid];
+  const card = $(`card-${pick}`);
+  if (!t || !card) return;
+  const delta = M.preRank.get(t.rid) - pick;
+  const move = delta > 0 ? `<div class="move up">▲ Up ${delta}</div>` : delta < 0 ? `<div class="move down">▼ Down ${-delta}</div>` : `<div class="move same">— Held slot</div>`;
+  card.querySelector('.back').innerHTML = `<div class="pk">PICK #${pick}</div>${avatar(t)}<div class="tname">${esc(t.name)}</div>
+    <div class="tmgr">${t.wins}-${t.losses} · ${t.balls} balls</div>${move}
+    <div class="own" id="own-${pick}">${ownerLine(t.rid, slot.owner)}</div>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('revealed')));
+}
+
+function showSwap() {
+  const tr = PUB.triggered || [];
+  if (!tr.length) return;
+  $('banner').innerHTML = tr.map((p) => `<strong>Pick protection triggered</strong>
+    ${esc(nameOf(p.pickOf))}'s pick landed at #${p.aPick}, inside its top-${p.protectedThrough} protection.
+    It swaps with ${esc(nameOf(p.swapWithPickOf))}'s pick (#${p.bPick}): ${esc(nameOf(p.swapWithPickOf))} now holds #${p.aPick} and
+    ${esc(nameOf(p.heldBy))} receives #${p.bPick}.`).join('<br><br>');
+  $('banner').classList.add('show');
+  for (const p of tr) for (const pk of [p.aPick, p.bPick]) {
+    const el = $(`own-${pk}`), s = PUB.slots[pk - 1];
+    if (el && s) { el.innerHTML = ownerLine(s.rid, s.owner); el.classList.add('swapped'); }
+  }
+}
+
+function renderFinal() {
+  $('finalList').innerHTML = PUB.slots.map((s) => {
+    const t = M.byRid[s.rid];
+    if (!t) return '';
+    const o = s.owner === s.rid ? '' : ` → <b>${esc(nameOf(s.owner))}</b>${s.swappedFrom ? ' (protection swap)' : ''}`;
+    return `<li><span class="n">${s.pick}</span>${avatar(t)}<div><div class="tname">${esc(t.name)} pick${o}</div>
+      <div class="tmgr">${t.wins}-${t.losses} · ${t.balls} balls · ${pct(M.odds[t.rid][s.pick - 1])} chance of this slot</div></div></li>`;
+  }).join('');
+  const log = (PUB.draws || []).map((d) => d.ball
+    ? `Draw ${d.pick}: ball #${d.ball} (${d.set === 'A' ? 'record set' : 'max PF set'}) → ${esc(nameOf(d.rid))}`
+    : `Pick ${d.pick}: ${esc(nameOf(d.rid))} (last team remaining)`).join('<br>');
+  $('drawLog').innerHTML = `<b>Draw log</b> · ${esc(new Date(PUB.at).toLocaleString())}${PUB.preview ? ' · <span style="color:var(--red)">PREVIEW RUN</span>' : ''}<br>${log}`;
+  $('finalSec').classList.remove('hidden');
+}
+
+/* ======================= SHARED STATE =======================
+   PUB is the public state every viewer sees (one row in Supabase). It never contains
+   an unrevealed result: the host keeps the sealed draw in localStorage (SECRET) and
+   publishes each pick only when it is revealed. */
+const MIX_MS = 2600, GAP_MS = 1400, HOLD_MS = 700;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const idleState = (runId = null) => ({ v: 1, runId, phase: 'idle', preview: false, balls: [], revealed: {}, swapShown: false });
+
+let PUB = idleState();
+let SECRET = null;                 // host only: { runId, result }
+let shown = null;                  // what this screen has displayed so far
+let sb = null, channel = null, session = null, connected = false;
+
+function resetDisplay(runId) {
+  shown = { runId, balls: 0, revealed: new Set(), swapShown: false, complete: false, animating: false };
+  $('tray').innerHTML = '';
+  $('banner').classList.remove('show');
+  $('finalSec').classList.add('hidden');
+  drum.agitation = 0.15;
+  initDrum(totalBalls());
+  buildCards();
+}
+
+async function animateBalls(balls, instant) {
+  shown.animating = true;
+  const mine = shown;
+  if (!instant) { setStatus('<b>Mixing the balls…</b>'); drum.agitation = 2.2; await sleep(MIX_MS); }
+  for (let i = mine.balls; i < balls.length; i++) {
+    if (shown !== mine) return;
+    if (!instant) { setStatus(`<b>Drawing ball ${i + 1} of ${balls.length}…</b>`); await sleep(GAP_MS); }
+    if (shown !== mine) return;
+    drum.balls = drum.balls.filter((b) => b.n !== balls[i].n);
+    trayBall(balls[i].n, balls[i].set);
+    mine.balls = i + 1;
+    if (!instant) await sleep(HOLD_MS);
+  }
+  drum.agitation = 0.15;
+  mine.animating = false;
+  updateControls();
+}
+
+// Idempotent: brings this screen up to date with a public state. `live` = arrived just now.
+function applyState(st, live) {
+  PUB = st && st.v === 1 ? st : idleState();
+  if (!shown || PUB.runId !== shown.runId) resetDisplay(PUB.runId);
+  if (PUB.balls.length > shown.balls && !shown.animating) animateBalls(PUB.balls, !(live && PUB.phase === 'drawing'));
+  for (const [k, slot] of Object.entries(PUB.revealed || {})) {
+    if (!shown.revealed.has(+k)) { revealCard(+k, slot); shown.revealed.add(+k); }
+  }
+  if (PUB.swapShown && !shown.swapShown) { showSwap(); shown.swapShown = true; }
+  if (PUB.phase === 'complete' && !shown.complete) { renderFinal(); shown.complete = true; }
+  updateControls();
+}
+
+async function publish(st) {
+  if (!sb) throw new Error('Not connected to the live server.');
+  const { error } = await sb.from('lottery_state').upsert({ id: leagueId, state: st, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+}
+async function commit(st) { await publish(st); applyState(st, true); }
+
+async function connect() {
+  if (!window.supabase) throw new Error('Live sync library failed to load.');
+  sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
+  if (IS_HOST) {
+    session = (await sb.auth.getSession()).data.session;
+    sb.auth.onAuthStateChange((_e, s) => { session = s; updateControls(); });
+  }
+  channel = sb.channel(`lottery-${leagueId}`, { config: { presence: { key: crypto.randomUUID() } } })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'lottery_state', filter: `id=eq.${leagueId}` },
+        (p) => applyState(p.eventType === 'DELETE' ? null : p.new.state, true))
+    .on('presence', { event: 'sync' }, () => {
+      const n = Object.keys(channel.presenceState()).length;
+      $('livePill').textContent = `Live · ${n} watching`;
+    })
+    .subscribe(async (status) => {
+      connected = status === 'SUBSCRIBED';
+      $('livePill').classList.toggle('hidden', !connected);
+      if (connected) {
+        await channel.track({ role: IS_HOST ? 'host' : 'viewer' });
+        // Catch up after (re)connecting, in case updates were missed.
+        const { data } = await sb.from('lottery_state').select('state').eq('id', leagueId).maybeSingle();
+        applyState(data ? data.state : null, false);
+      }
+      updateControls();
+    });
+}
+
+/* ======================= CONTROLS ======================= */
+const pickCount = () => M.pool.length;
+function nextPickToReveal() {
+  for (let p = pickCount(); p >= 1; p--) if (!(PUB.revealed || {})[p]) return p;
+  return null;
+}
+const ownsRun = () => SECRET && SECRET.runId === PUB.runId;
+
+function viewerStatus() {
+  const revealed = Object.keys(PUB.revealed || {}).map(Number);
+  if (PUB.phase === 'idle') return 'Waiting for the commissioner to start the lottery…';
+  if (PUB.phase === 'drawing') return 'Balls drawn. Results are sealed.';
+  if (PUB.phase === 'complete') return '<b>Lottery complete.</b>';
+  if (!revealed.length) return 'Results are sealed. Reveals coming up…';
+  const low = Math.min(...revealed);
+  if (low === 1) return '<b>Pick #1 revealed!</b>';
+  return `Pick #${low} revealed. Next up: <b>Pick #${low - 1}</b>`;
+}
+
+function updateControls() {
+  if (!shown || shown.animating) return;
+  const btn = $('mainBtn');
+  const preview = PUB.preview ? ' <span style="color:var(--red)">(preview run)</span>' : '';
+  if (!IS_HOST) { setStatus(viewerStatus() + (PUB.phase !== 'idle' ? preview : '')); return; }
+
+  const signedIn = !!session;
+  $('signin').classList.toggle('hidden', signedIn || !sb);
+  $('hostbar').classList.toggle('hidden', !signedIn);
+  btn.classList.toggle('hidden', !signedIn);
+  if (!sb) { setStatus('<span class="err">Could not reach the live server. Check your connection and reload.</span>'); return; }
+  if (!signedIn) { setStatus('Sign in to run the lottery. Viewers can already watch this page live.'); return; }
+  if (!connected) { btn.disabled = true; setStatus('Connecting to the live server…'); return; }
+
+  if (PUB.phase === 'idle') {
+    btn.textContent = 'Run the Lottery'; btn.disabled = false;
+    setStatus(M.regularSeasonOver ? 'Ready. 100 balls loaded.' : '<b>Preview mode:</b> regular season not final. Viewers will see this marked as a preview run.');
+  } else if (PUB.phase === 'complete') {
+    btn.textContent = 'Lottery Complete'; btn.disabled = true; setStatus('<b>All picks revealed.</b>' + preview);
+  } else if (!ownsRun()) {
+    btn.textContent = 'Locked'; btn.disabled = true;
+    setStatus('This lottery was started in another browser, which holds the sealed results. Continue there, or reset to start over.');
+  } else if (PUB.phase === 'drawing') {
+    btn.textContent = 'Drawing…'; btn.disabled = true;
+  } else {
+    const next = nextPickToReveal();
+    btn.textContent = `Reveal Pick #${next}`; btn.disabled = false;
+    setStatus('Results are sealed. Reveal from the bottom up.' + preview);
+  }
+}
+
+let busy = false;
+async function onMain() {
+  if (busy) return;
+  busy = true; $('mainBtn').disabled = true;
+  try {
+    if (PUB.phase === 'idle') {
+      const preview = !M.regularSeasonOver;
+      if (preview && !confirm('The regular season is not final yet. Run a PREVIEW lottery? Viewers will see it marked as a preview.')) return;
+      const result = runDraw();
+      const runId = crypto.randomUUID();
+      SECRET = { runId, result };
+      localStorage.setItem(STORE_KEY, JSON.stringify(SECRET));
+      await commit({ ...idleState(runId), phase: 'drawing', preview, at: result.at,
+                     balls: result.draws.filter((d) => d.ball).map((d) => ({ n: d.ball, set: d.set })) });
+      while (shown.animating) await sleep(150);
+      await commit({ ...PUB, phase: 'sealed' });
+    } else if (PUB.phase === 'sealed' && ownsRun()) {
+      const pick = nextPickToReveal();
+      const s = SECRET.result.slots[pick - 1];
+      // Before #1 is revealed, show each pick's pre-swap owner so no one can infer the protection outcome.
+      await commit({ ...PUB, revealed: { ...PUB.revealed, [pick]: { pick, rid: s.rid, owner: s.swappedFrom ?? s.owner } } });
+      if (pick === 1) {
+        await sleep(1600);
+        const r = SECRET.result;
+        await commit({ ...PUB, phase: 'complete', swapShown: r.triggered.length > 0, triggered: r.triggered, slots: r.slots, draws: r.draws });
+      }
+    }
+  } catch (e) {
+    setStatus(`<span class="err">Could not update the live lottery: ${esc(e.message)}</span>`);
+    busy = false; return;
+  } finally { busy = false; }
+  updateControls();
+}
+
+async function onReset() {
+  if (!confirm('Reset the lottery for everyone watching? This clears the current results.')) return;
+  try {
+    SECRET = null;
+    localStorage.removeItem(STORE_KEY);
+    await commit(idleState(crypto.randomUUID()));
+  } catch (e) { setStatus(`<span class="err">Reset failed: ${esc(e.message)}</span>`); }
+}
+
+async function onSignIn(ev) {
+  ev.preventDefault();
+  $('signinErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pw').value });
+  $('pw').value = '';
+  if (error) $('signinErr').textContent = error.message;
+}
+
+function viewerUrl() {
+  const u = new URL(location.href);
+  u.searchParams.delete('host');
+  return u.toString();
+}
+
+(async function main() {
+  try {
+    await load();
+  } catch (e) {
+    $('eyebrow').textContent = 'Error';
+    $('error').textContent = `Could not load league ${leagueId}.\n${e.message}`;
+    return;
+  }
+  renderHeader(); renderField();
+  $('stageSec').classList.remove('hidden');
+  if (IS_HOST) { try { SECRET = JSON.parse(localStorage.getItem(STORE_KEY)); } catch { SECRET = null; } }
+  resetDisplay(null);
+  requestAnimationFrame(tickDrum);
+  $('mainBtn').onclick = onMain;
+  $('resetBtn').onclick = onReset;
+  $('signin').onsubmit = onSignIn;
+  $('signout').onclick = () => sb.auth.signOut();
+  $('copyLink').onclick = async () => {
+    await navigator.clipboard.writeText(viewerUrl());
+    $('copyLink').textContent = 'Copied!'; setTimeout(() => ($('copyLink').textContent = 'Copy viewer link'), 1500);
+  };
+  try { await connect(); } catch (e) { sb = null; setStatus(`<span class="err">${esc(e.message)}</span>`); }
+  updateControls();
+})();
+</script>
+</body>
+</html>
